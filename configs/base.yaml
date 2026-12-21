@@ -1,0 +1,144 @@
+# Select with --dataset, or change this default.
+dataset: scannet200
+datasets:
+  scannet200:
+    paths:
+      raw_root: /home/ooo/data_scannet
+      label_tsv: /home/ooo/data_scannet/scannetv2-labels.combined.tsv
+      prepared_root: /home/ooo/ov3d_work/prepared/scannet64
+    data:
+      vocabulary: scannet200
+      split_file: manifests/scannetv2_val.txt
+      mesh_suffix: _vh_clean_2.ply
+  replica:
+    paths:
+      raw_root: /home/ooo/data_replica
+      label_tsv: null
+      prepared_root: /home/ooo/ov3d_work/prepared/replica64
+    data:
+      vocabulary: replica51
+      split_file: manifests/replica_eval.txt
+      mesh_suffix: _mesh.ply
+  scannetpp_v2:
+    paths:
+      raw_root: /home/ooo/data_scannetpp_v2
+      label_tsv: null
+      prepared_root: /home/ooo/ov3d_work/prepared/scannetpp_v2_iphone64
+    data:
+      vocabulary: scannetpp100
+      split_file: /home/ooo/data_scannetpp_v2/splits/nvs_sem_val.txt
+      mesh_suffix: mesh_aligned_0.05.ply
+
+# Shared settings for all datasets.
+inference:
+  task: all
+  extent_validation: false
+paths:
+  cache_root: /home/ooo/ov3d_work/cache  # Frame and prompt caches live under cpu/ or cuda/.
+  checkpoints: /home/ooo/ov3d/checkpoints
+data:
+  custom_classes: null
+  scannetpp_instance_classes: 84  # 84 (official) or 100 (all semantic classes)
+views:
+  max_candidate_frames: 64
+  frame_stride: null  # set a stride and clear the uniform budget to use every nth valid frame
+  owner_area_power: 0.25  # SAI3D overlap priority = detector confidence / pixel area ** power
+  depth_tolerance_m: 0.04
+  mask_depth_gate_m: 0.1  # depth gate margin (m; 0 = off): a mask owns (SAI3D) no vertex outside its interior depth range
+models:
+  device: cuda:0
+  checkpoint: yoloe-26l-seg.pt
+  imgsz: 448
+  batch: 16
+  confidence: 0.05
+  max_det: 300
+  prompts: synonyms_full
+  posterior_heads: mean
+  mask_logit: -0.25
+  class_calibration: table
+  class_calibration_lambda: 0.25
+  class_calibration_table: null
+  cpu_precision: float32  # YOLOE on CPU: float32, or bfloat16 (autocast; CUDA always runs float16)
+  cpu_kernels: native  # CPU head for both precisions, plus Winograd 3x3 convolutions in float32. Set torch to disable.
+layout:
+  enabled: true
+  confidence: 0.5
+  angle_deg: 20.0
+  floor_tol_m: 0.1
+  ceiling_tol_m: 0.8
+  wall_min_height_m: 1.0
+  unobserved_fallback: true  # assign geometric layout role to unobserved leaves still abstaining after fusion
+geometry:
+  segmentator_kthresh: 0.01
+  segmentator_min_verts: 20
+instances:
+  sai3d:
+    thres_connect:
+    - 0.9
+    - 0.8
+    - 0.7
+    - 0.6
+    - 0.5
+    max_neighbor_distance: 2
+    knn_k: 8
+    depth_rtol: 0.05
+    geom_cc: true  # split over-merged instances into safe geometric connected components (false = off)
+  consensus:
+    enabled: true
+    refine: true
+    preserve_expanded_seeds: true  # retain validated hierarchy seeds strictly expanded by consensus_refine
+    preserve_expanded_lifts_max_iou: 0.7  # retain validated lifts expanded with IoU <= threshold (0 = off)
+    match_iou: 0.5
+    theta: 0.25
+    smooth_angle_deg: 15.0
+    hierarchy: true
+    lift: true
+    lift_min_cover: 0.5
+    lift_weight: 0.1
+    complete_unobserved: true
+semantics:
+  iou_weight: true  # relative posterior weights: true = squared IoU, linear = IoU, false = uniform
+  iou_mass_power: null  # regional evidence mass exponent: 0, 1 or 2; null follows iou_weight
+  power_mean: true  # square-root power mean of matched masks' class posteriors over views (false = arithmetic mean)
+  view_share_power: 0.25  # a view's evidence weight x (visible share of the region) ** power (0 = off)
+  visible_ref: 200
+  class_nms: true
+  nms_sigma: 0.15
+  nms_contain_alpha: 0.68  # asymmetric containment Soft-NMS factor for smaller same-class regions (0 = off)
+  mask_quality: true  # consensus IoU * (1 + crease fraction) / 2 (false = off)
+  quality_shrink: true  # Empirical Bayes shrinkage of mask quality toward half the scene's weighted mean (1 view)
+  rank_weight: true  # multiply candidate scores by cs(r, c) / max_j cs(r, j) (false = off)
+  class_conc_power: 0.175  # Bayes L1 class concentration factor (cs / sum cs) ** power (0 = off)
+  presence_conc_power: 0.5  # class concentration exponent in verify_class_presence (null = class_conc_power)
+  size_strength: 0.15
+  size_dof: 3.0
+  room_context: true  # square-root room-context prior (false = off)
+  context_beta: 5.0
+  object_context: 10.0
+  object_context_sigma: 1.0
+  object_context_tau: 2.0
+  context_score: true  # geometric mean sqrt(raw * ctx) propagating pooling + object context into ranking (false = off)
+  lift_labels: true
+  pool_strength: 2.0
+  pool_sigma: 0.3
+  pool_kappa: 8.0
+  top1_size_ref: 2.2  # shared proposal area reference (m^2) for Top-1 and global hypotheses
+  top1_size_power: 0.625
+  subordinate_prior: 0.7  # class evidence factor of head-noun subordinates, e.g. 'office chair' (1.0 = off)
+  # Class calibration of the Top-1 scores (top1_calibration.py): score * (W ** range * n ** count * m ** scale) ** -1
+  # with W the width of the class's size ranges and n, m the class's mask count and score scale in the table.
+  top1_calibration_table: null  # raw scores by default. Opt in with builtin, transductive (fit this run) or a JSON path.
+  top1_cal_range_power: 0.5
+  top1_cal_count_power: 1.0
+  top1_cal_scale_power: 0.5
+  semantic_agreement: true  # weight instance masks and hypotheses by agreement with predicted semantic labels
+  sem_agree_floor: 0.42  # minimum semantic agreement multiplier (floor + (1 - floor) * agree)
+  top1_joint_nms: true  # true: joint selection; false: fixed labels; independent: class-wise suppression before argmax
+  lift_rank_weight: 0.45  # Top-1 and all-class ranking weight of lifted proposals (null = instances.consensus.lift_weight)
+  leaf_evidence: true  # local projected class evidence when overlapping regions disagree (false = off)
+  neighbor_strength: 0.85  # semantic vote from adjacent leaves, weighted by normal agreement and contact (0 = off)
+  complete_unobserved: true  # inherit semantic label from safe-geometry host (attach_unobserved) for abstaining unobserved leaves
+  # Semantic labels name a class only when one of its regions scores (pre-NMS) at least this fraction, times the
+  # vocabulary's mean number of sibling classes, of the scene's best region (floor, ceiling and wall are not
+  # checked); rejected classes are excluded from semantic labelling (0 = off)
+  class_presence: 0.01

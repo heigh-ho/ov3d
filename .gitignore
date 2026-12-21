@@ -1,0 +1,11 @@
+third_party/
+build/
+dist/
+checkpoints/
+runs/*
+!runs/.gitkeep
+__pycache__/
+*.pyc
+*.egg-info/
+manifests/prepare_report.json
+src/ov3d_refine/_core*.so

@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68.1", "pybind11>=2.12"]  # 68.1: Extension.depends (the C++ sources) go into sdists
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ov3d_refine"
+version = "0.1.0"
+description = "Open-vocabulary 3D segmentation"
+requires-python = "==3.13.*"
+dependencies = [
+  "numpy",
+  "scipy",
+  "pyyaml",
+  "plyfile",
+  "opencv-python",
+  "ultralytics",
+  "pillow",
+  "matplotlib",
+  "torch",
+  "torchvision",
+  "tqdm",
+  "packaging",
+  "lz4",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+ov3d_refine = ["data/class_calibration/*.json", "data/top1_calibration/*.json"]

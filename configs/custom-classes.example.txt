@@ -1,0 +1,4 @@
+# One query class per line. Multi-word phrases are kept as one class.
+wooden table
+folding chair
+kitchen counter
